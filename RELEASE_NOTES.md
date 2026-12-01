@@ -7,6 +7,26 @@ For unreleased changes, see [changes](changes).
 
 -----------------------------------------------------------------------------
 
+## [1.66.0] - 2026-12-01
+
+### Added
+
+* Run Scanner plugin: `ultima_cram_read_count` function to get the read count of an Ultima CRAM file
+* `std::string::to_path_or_uri` and `std::path_or_uri::to_string` to convert between strings and `PATH{path} | URI{scheme = string, host = string, name = string}`, the type of files that may be remote (_e.g._, `gs://bucket/file`), `std::path_or_uri::file` to get the last element of one as a string, and `std::path_or_uri::to_path` and `std::path_or_uri::to_uri` to get the path of a local file or the fields of a URI as optional values
+
+### Changed
+
+* The types of the following input format fields and Vidarr action parameters have changed from `path` to algebraic `PATH{path} | URI{scheme = string, host = string, name = string}` to support remote files (_e.g._, `gs://bucket/file`):
+  * `cerberus_fp` and `cerberus_fp_skipped` `path`
+  * `vidarr_analysis` `output_files` `path`, and the Vidarr load and import `analysis` `path`
+  * `nabu_file_qc` `file_path` (records with remote files no longer stop all file QC records from loading)
+  * `guanyin_report` `files_in`
+
+### Upgrade Notes
+
+* Olives that use the variables changed to `PATH{path} | URI{scheme = string, host = string, name = string}` as a `path` or string (_e.g._, `"{path}"` or `std::path::*`) must use `Match` or `std::path_or_uri::to_string`, and olives that build the Vidarr `analysis` parameter must use `PATH{...}` or `std::string::to_path_or_uri`. JSON input files (_e.g._, `.cerberus_fp-input`) must be converted, since these values are now algebraic (`{"type": "PATH", "contents": ["/path"]}`).
+
+
 ## [1.65.1] - 2026-11-19
 
 ### Fixed
