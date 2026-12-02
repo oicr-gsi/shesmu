@@ -416,7 +416,7 @@ export function renderResponse(response: SimulationResponse | null): Tab[] {
                 table(
                   [["Returns", ex.returns]],
                   ["Position", (x) => x[0]],
-                  ["Type", (x) => x[0]]
+                  ["Type", (x) => x[1]]
                 ),
               ];
             case "define":
@@ -440,7 +440,7 @@ export function renderResponse(response: SimulationResponse | null): Tab[] {
                       ])
                     ),
                   ["Position", (x) => x[0]],
-                  ["Type", (x) => x[0]]
+                  ["Type", (x) => x[1]]
                 ),
               ];
 
@@ -455,7 +455,7 @@ export function renderResponse(response: SimulationResponse | null): Tab[] {
                     ])
                   ),
                   ["Position", (x) => x[0]],
-                  ["Type", (x) => x[0]]
+                  ["Type", (x) => x[1]]
                 ),
               ];
             default:
