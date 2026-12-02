@@ -3201,8 +3201,9 @@ public final class Server implements ServerConfig, ActionServices {
   private void internalServerErrorResponse(
       HttpExchange exchange, int responseCode, String message) {
     try (OutputStream os = exchange.getResponseBody()) {
-      exchange.sendResponseHeaders(responseCode, message.length());
-      os.write(message.getBytes(StandardCharsets.UTF_8));
+      byte[] bytes = message.getBytes(StandardCharsets.UTF_8);
+      exchange.sendResponseHeaders(responseCode, bytes.length);
+      os.write(bytes);
     } catch (IOException ex) {
       System.err.println(
           "The httpserver wasn't able to send the message " + message + ". The server says: ");
@@ -3213,8 +3214,9 @@ public final class Server implements ServerConfig, ActionServices {
   private void internalServerErrorResponse(HttpExchange exchange, int responseCode, Exception e) {
     e.printStackTrace();
     try (OutputStream os = exchange.getResponseBody()) {
-      exchange.sendResponseHeaders(responseCode, e.getMessage().length());
-      os.write(e.getMessage().getBytes(StandardCharsets.UTF_8));
+      byte[] bytes = e.getMessage().getBytes(StandardCharsets.UTF_8);
+      exchange.sendResponseHeaders(responseCode, bytes.length);
+      os.write(bytes);
     } catch (IOException ex) {
       System.err.println("The httpserver wasn't able to send that Exception. The server says: ");
       ex.printStackTrace();
