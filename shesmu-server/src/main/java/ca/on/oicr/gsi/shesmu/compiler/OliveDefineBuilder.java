@@ -187,16 +187,18 @@ public final class OliveDefineBuilder extends BaseOliveBuilder
         new RendererNoStream(
             owner,
             new GeneratorAdapter(Opcodes.ACC_PUBLIC, method, null, null, owner.classVisitor),
-            Stream.concat(
-                parameters.stream(),
-                Stream.of(
-                    ACTION_NAME_LOADABLE_VALUE,
-                    OLIVE_SERVICES_LOADABLE_VALUE,
-                    SIGNER_ACCESSOR_LOADABLE_VALUE,
-                    SOURCE_LOCATION_FILE_LOADABLE_VALUE,
-                    SOURCE_LOCATION_LINE_LOADABLE_VALUE,
-                    SOURCE_LOCATION_COLUMN_LOADABLE_VALUE,
-                    SOURCE_LOCATION_HASH_LOADABLE_VALUE)),
+            Stream.of(
+                    parameters.stream(),
+                    Stream.of(
+                        ACTION_NAME_LOADABLE_VALUE,
+                        OLIVE_SERVICES_LOADABLE_VALUE,
+                        SIGNER_ACCESSOR_LOADABLE_VALUE,
+                        SOURCE_LOCATION_FILE_LOADABLE_VALUE,
+                        SOURCE_LOCATION_LINE_LOADABLE_VALUE,
+                        SOURCE_LOCATION_COLUMN_LOADABLE_VALUE,
+                        SOURCE_LOCATION_HASH_LOADABLE_VALUE),
+                    owner.constants(true))
+                .flatMap(Function.identity()),
             this::emitSigner);
     renderer.methodGen().visitCode();
     renderer.methodGen().loadArg(0);
