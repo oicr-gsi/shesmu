@@ -1,0 +1,15 @@
+Version 1;
+Input test;
+
+# A reject handler on a Group inside a Define olive must be able to use constants
+Define check_univalued()
+ Group
+    By workflow
+    Into a = Univalued accession
+    OnReject
+      Alert alertname = "NotUnivalued", env = project_constant, value = "true" For 15mins
+    Resume;
+
+Olive
+ check_univalued()
+ Run ok With ok = a != "";
