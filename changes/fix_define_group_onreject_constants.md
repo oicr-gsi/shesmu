@@ -1,1 +1,1 @@
-Constants can now be used in `Group` `OnReject` clauses inside `Define` olives
+Constants can now be used anywhere inside `Define` olives, including `Group` `OnReject` clauses and arguments to calls to other `Define` olives

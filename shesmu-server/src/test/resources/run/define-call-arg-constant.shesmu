@@ -1,0 +1,16 @@
+Version 1;
+Input test;
+
+extra_workflows = ["x", "y"];
+
+Define filter_workflows([string] workflows)
+ Where !(workflow In workflows);
+
+# An argument to a call inside a Define olive must be able to use constants
+Define select_filtered()
+ filter_workflows(["a", "b"] + extra_workflows)
+ Pick Max If workflow In extra_workflows Then 1 Else 0 By project;
+
+Olive
+ select_filtered()
+ Run ok With ok = True;
