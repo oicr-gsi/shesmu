@@ -32,6 +32,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.cfg.DateTimeFeature;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 public final class RunScannerClient extends JsonPluginFile<Configuration> {
 
@@ -244,15 +245,26 @@ public final class RunScannerClient extends JsonPluginFile<Configuration> {
     }
   }
 
-  @ShesmuMethod(description = "Get the analysis files for an Ultima run")
+  @ShesmuMethod(
+      description =
+          "Get the analysis files for a barcode of an Ultima run and the software used by the workflow, as detected by the Run Scanner defined in {file}. Returns an object with \"files\" (the analysis files) and \"software\" (software versions and recipes, e.g. sampleDbVersion, pegasusVersion, photometryVersion, sequencingRecipe, analysisRecipe, analysisVersion, model; a value is null if the instrument reported it as null).")
   public Optional<JsonNode> ultima_workflowfiles(
       @ShesmuParameter(description = "name of run") String run,
       @ShesmuParameter(description = "barcode, formatted like ATCGATCGATCGATCG") String barcode,
       @ShesmuParameter(description = "workflow name, one of: CRAMGeneration, EmSeq")
           String workflow) {
     try {
-      return findUltimaAnalysisUnit(run, barcode, workflow)
-          .map(unit -> MAPPER.valueToTree(unit.getFiles()));
+      return findUltimaWorkflowRun(run, workflow)
+          .flatMap(
+              workflowRun ->
+                  findAnalysisUnit(workflowRun, barcode)
+                      .map(
+                          unit -> {
+                            final ObjectNode result = MAPPER.createObjectNode();
+                            result.set("files", MAPPER.valueToTree(unit.getFiles()));
+                            result.set("software", MAPPER.valueToTree(workflowRun.getSoftware()));
+                            return result;
+                          }));
     } catch (InitialCachePopulationException | JacksonException e) {
       return Optional.empty();
     }
@@ -290,16 +302,29 @@ public final class RunScannerClient extends JsonPluginFile<Configuration> {
    */
   private Optional<UltimaAnalysisUnit> findUltimaAnalysisUnit(
       String run, String barcode, String workflow) {
+    return findUltimaWorkflowRun(run, workflow)
+        .flatMap(workflowRun -> findAnalysisUnit(workflowRun, barcode));
+  }
+
+  private static Optional<UltimaAnalysisUnit> findAnalysisUnit(
+      UltimaWorkflowRun workflowRun, String barcode) {
+    return workflowRun.getAnalysisOutputs().stream()
+        .filter(unit -> barcode.equals(unit.getBarcode()))
+        .findFirst();
+  }
+
+  /**
+   * Find a workflow in the latest pipeline run of an Ultima run
+   *
+   * <p>Empty if there is no such run, it has no analysis yet, it is not an Ultima run, or it has no
+   * such workflow.
+   */
+  private Optional<UltimaWorkflowRun> findUltimaWorkflowRun(String run, String workflow) {
     final Optional<PipelineRun> pipelineRun = getRun(run).flatMap(RunInformation::pipelineRun);
     if (pipelineRun.isEmpty() || !(pipelineRun.get() instanceof UltimaPipelineRun ultimaRun)) {
       return Optional.empty();
     }
-
-    final UltimaWorkflowRun workflowRun = ultimaRun.get(workflow);
-    if (workflowRun == null) return Optional.empty();
-    return workflowRun.getAnalysisOutputs().stream()
-        .filter(unit -> barcode.equals(unit.getBarcode()))
-        .findFirst();
+    return Optional.ofNullable(ultimaRun.get(workflow));
   }
 
   @ShesmuMethod(
