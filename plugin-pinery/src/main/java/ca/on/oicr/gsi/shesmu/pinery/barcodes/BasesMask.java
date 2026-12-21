@@ -1,6 +1,7 @@
 package ca.on.oicr.gsi.shesmu.pinery.barcodes;
 
 import java.util.Objects;
+import java.util.StringJoiner;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,6 +22,9 @@ public class BasesMask {
   private final Integer readTwoIncludeLength;
   private final Integer readTwoIgnoreLength;
 
+  // True if the index reads come before the sequence reads (e.g., I8,I8,y151,y151)
+  private final boolean indexFirst;
+
   public BasesMask(
       Integer readOneIncludeLength,
       Integer readOneIgnoreLength,
@@ -30,6 +34,29 @@ public class BasesMask {
       Integer indexTwoIgnoreLength,
       Integer readTwoIncludeLength,
       Integer readTwoIgnoreLength) {
+    this(
+        readOneIncludeLength,
+        readOneIgnoreLength,
+        indexOneIncludeLength,
+        indexOneIgnoreLength,
+        indexTwoIncludeLength,
+        indexTwoIgnoreLength,
+        readTwoIncludeLength,
+        readTwoIgnoreLength,
+        false);
+  }
+
+  public BasesMask(
+      Integer readOneIncludeLength,
+      Integer readOneIgnoreLength,
+      Integer indexOneIncludeLength,
+      Integer indexOneIgnoreLength,
+      Integer indexTwoIncludeLength,
+      Integer indexTwoIgnoreLength,
+      Integer readTwoIncludeLength,
+      Integer readTwoIgnoreLength,
+      boolean indexFirst) {
+    this.indexFirst = indexFirst;
     this.readOneIncludeLength = readOneIncludeLength;
     this.readOneIgnoreLength = readOneIgnoreLength;
     this.indexOneIncludeLength = indexOneIncludeLength;
@@ -48,7 +75,9 @@ public class BasesMask {
       String indexTwoIncludeLength,
       String indexTwoIgnoreLength,
       String readTwoIncludeLength,
-      String readTwoIgnoreLength) {
+      String readTwoIgnoreLength,
+      boolean indexFirst) {
+    this.indexFirst = indexFirst;
     this.readOneIncludeLength = getInt(readOneIncludeLength);
     this.readOneIgnoreLength = getInt(readOneIgnoreLength);
     this.indexOneIncludeLength = getInt(indexOneIncludeLength);
@@ -91,6 +120,10 @@ public class BasesMask {
     return readTwoIgnoreLength;
   }
 
+  public boolean isIndexFirst() {
+    return indexFirst;
+  }
+
   private String getVal(String prefix, Integer length) {
     if (length != null && length != Integer.MAX_VALUE) {
       return prefix + length.toString();
@@ -120,6 +153,20 @@ public class BasesMask {
 
   @Override
   public String toString() {
+    if (indexFirst) {
+      final StringJoiner joiner = new StringJoiner(",");
+      if (indexOneIncludeLength != null || indexOneIgnoreLength != null) {
+        joiner.add(getVal("i", indexOneIncludeLength) + getVal("n", indexOneIgnoreLength));
+      }
+      if (indexTwoIncludeLength != null || indexTwoIgnoreLength != null) {
+        joiner.add(getVal("i", indexTwoIncludeLength) + getVal("n", indexTwoIgnoreLength));
+      }
+      joiner.add(getVal("y", readOneIncludeLength) + getVal("n", readOneIgnoreLength));
+      if (readTwoIncludeLength != null || readTwoIgnoreLength != null) {
+        joiner.add(getVal("y", readTwoIncludeLength) + getVal("n", readTwoIgnoreLength));
+      }
+      return joiner.toString();
+    }
     StringBuilder sb = new StringBuilder();
     sb.append(getVal("y", readOneIncludeLength));
     sb.append(getVal("n", readOneIgnoreLength));
@@ -152,6 +199,7 @@ public class BasesMask {
     hash = 83 * hash + Objects.hashCode(this.indexTwoIgnoreLength);
     hash = 83 * hash + Objects.hashCode(this.readTwoIncludeLength);
     hash = 83 * hash + Objects.hashCode(this.readTwoIgnoreLength);
+    hash = 83 * hash + Boolean.hashCode(this.indexFirst);
     return hash;
   }
 
@@ -167,6 +215,9 @@ public class BasesMask {
       return false;
     }
     final BasesMask other = (BasesMask) obj;
+    if (this.indexFirst != other.indexFirst) {
+      return false;
+    }
     if (!Objects.equals(this.readOneIncludeLength, other.readOneIncludeLength)) {
       return false;
     }
@@ -191,25 +242,39 @@ public class BasesMask {
     return Objects.equals(this.readTwoIgnoreLength, other.readTwoIgnoreLength);
   }
 
+  private static final Pattern READ_FIRST =
+      Pattern.compile(
+          "y(?<readOneInclude>\\*|\\d+)(n(?<readOneIgnore>\\*|\\d+))?"
+              + "(,(i(?<indexOneInclude>\\*|\\d+))?(n(?<indexOneIgnore>\\*|\\d+))?)?"
+              + "(,?(i(?<indexTwoInclude>\\*|\\d+))?(n(?<indexTwoIgnore>\\*|\\d+))?)?"
+              + "(,?(y(?<readTwoInclude>\\*|\\d+))?(n(?<readTwoIgnore>\\*|\\d+))?)?",
+          Pattern.CASE_INSENSITIVE);
+  // Index reads listed before the sequence reads (e.g., I8,I8,y151,y151)
+  private static final Pattern INDEX_FIRST =
+      Pattern.compile(
+          "i(?<indexOneInclude>\\*|\\d+)(n(?<indexOneIgnore>\\*|\\d+))?"
+              + "(,i(?<indexTwoInclude>\\*|\\d+)(n(?<indexTwoIgnore>\\*|\\d+))?)?"
+              + ",y(?<readOneInclude>\\*|\\d+)(n(?<readOneIgnore>\\*|\\d+))?"
+              + "(,y(?<readTwoInclude>\\*|\\d+)(n(?<readTwoIgnore>\\*|\\d+))?)?",
+          Pattern.CASE_INSENSITIVE);
+
   public static BasesMask fromString(String basesMaskString) {
-    Pattern p =
-        Pattern.compile(
-            "y(?<readOneInclude>\\*|\\d+)(n(?<readOneIgnore>\\*|\\d+))?"
-                + "(,(i(?<indexOneInclude>\\*|\\d+))?(n(?<indexOneIgnore>\\*|\\d+))?)?"
-                + "(,?(i(?<indexTwoInclude>\\*|\\d+))?(n(?<indexTwoIgnore>\\*|\\d+))?)?"
-                + "(,?(y(?<readTwoInclude>\\*|\\d+))?(n(?<readTwoIgnore>\\*|\\d+))?)?",
-            Pattern.CASE_INSENSITIVE);
-    if (p.matcher(basesMaskString).matches()) {
-      Matcher m = p.matcher(basesMaskString);
-      m.find();
-      return new BasesMask(
-          m.group("readOneInclude"), m.group("readOneIgnore"),
-          m.group("indexOneInclude"), m.group("indexOneIgnore"),
-          m.group("indexTwoInclude"), m.group("indexTwoIgnore"),
-          m.group("readTwoInclude"), m.group("readTwoIgnore"));
-    } else {
-      return null;
+    for (final Pattern p : new Pattern[] {READ_FIRST, INDEX_FIRST}) {
+      final Matcher m = p.matcher(basesMaskString);
+      if (m.matches()) {
+        return new BasesMask(
+            m.group("readOneInclude"),
+            m.group("readOneIgnore"),
+            m.group("indexOneInclude"),
+            m.group("indexOneIgnore"),
+            m.group("indexTwoInclude"),
+            m.group("indexTwoIgnore"),
+            m.group("readTwoInclude"),
+            m.group("readTwoIgnore"),
+            p == INDEX_FIRST);
+      }
     }
+    return null;
   }
 
   public static class BasesMaskBuilder {
@@ -222,6 +287,7 @@ public class BasesMask {
     private Integer indexTwoIgnoreLength = null;
     private Integer readTwoIncludeLength = null;
     private Integer readTwoIgnoreLength = null;
+    private boolean indexFirst = false;
 
     public BasesMaskBuilder() {}
 
@@ -244,6 +310,8 @@ public class BasesMask {
           + readTwoIncludeLength
           + ", readTwoIgnoreLength="
           + readTwoIgnoreLength
+          + ", indexFirst="
+          + indexFirst
           + '}';
     }
 
@@ -279,6 +347,10 @@ public class BasesMask {
       this.readTwoIgnoreLength = readTwoIgnoreLength;
     }
 
+    public void setIndexFirst(boolean indexFirst) {
+      this.indexFirst = indexFirst;
+    }
+
     public BasesMask createBasesMask() {
       return new BasesMask(
           readOneIncludeLength,
@@ -288,7 +360,8 @@ public class BasesMask {
           indexTwoIncludeLength,
           indexTwoIgnoreLength,
           readTwoIncludeLength,
-          readTwoIgnoreLength);
+          readTwoIgnoreLength,
+          indexFirst);
     }
   }
 }
