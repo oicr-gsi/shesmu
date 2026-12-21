@@ -97,6 +97,7 @@ public class BarcodeAndBasesMask {
     BasesMask barcodeBasesMask = calculateBasesMask(sequencedBarcode);
 
     BasesMask.BasesMaskBuilder basesMaskBuilder = new BasesMask.BasesMaskBuilder();
+    basesMaskBuilder.setIndexFirst(runBasesMask.isIndexFirst());
 
     // read one
     basesMaskBuilder.setReadOneIncludeLength(runBasesMask.getReadOneIncludeLength());

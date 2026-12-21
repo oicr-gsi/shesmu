@@ -50,4 +50,81 @@ public class BasesMaskTest {
     Assertions.assertEquals(BasesMask.fromString("y*,i6n*,i6n*").toString(), "y*,i6n*,i6n*");
     Assertions.assertEquals(BasesMask.fromString("y*,i6n2,i6n2").toString(), "y*,i6n2,i6n2");
   }
+
+  @Test
+  public void testIndexFirstNotEqualToReadFirst() {
+    Assertions.assertNotEquals(
+        BasesMask.fromString("y151,I8,I8,y151"), BasesMask.fromString("I8,I8,y151,y151"));
+    Assertions.assertNotEquals(
+        BasesMask.fromString("y*n1,i6n2,i6n2,y*n1"), BasesMask.fromString("i6n2,i6n2,y*n1,y*n1"));
+  }
+
+  private static void assertFields(
+      BasesMask mask,
+      Integer readOneInclude,
+      Integer readOneIgnore,
+      Integer indexOneInclude,
+      Integer indexOneIgnore,
+      Integer indexTwoInclude,
+      Integer indexTwoIgnore,
+      Integer readTwoInclude,
+      Integer readTwoIgnore) {
+    Assertions.assertNotNull(mask);
+    Assertions.assertEquals(readOneInclude, mask.getReadOneIncludeLength());
+    Assertions.assertEquals(readOneIgnore, mask.getReadOneIgnoreLength());
+    Assertions.assertEquals(indexOneInclude, mask.getIndexOneIncludeLength());
+    Assertions.assertEquals(indexOneIgnore, mask.getIndexOneIgnoreLength());
+    Assertions.assertEquals(indexTwoInclude, mask.getIndexTwoIncludeLength());
+    Assertions.assertEquals(indexTwoIgnore, mask.getIndexTwoIgnoreLength());
+    Assertions.assertEquals(readTwoInclude, mask.getReadTwoIncludeLength());
+    Assertions.assertEquals(readTwoIgnore, mask.getReadTwoIgnoreLength());
+  }
+
+  @Test
+  public void testIndexFirstParsingFields() {
+    // Paired-end, dual index
+    assertFields(BasesMask.fromString("I8,I8,y151,y151"), 151, null, 8, null, 8, null, 151, null);
+    // Paired-end, single index
+    assertFields(BasesMask.fromString("i8,y151,y151"), 151, null, 8, null, null, null, 151, null);
+    // Single-end, dual index
+    assertFields(BasesMask.fromString("i8,i8,y151"), 151, null, 8, null, 8, null, null, null);
+    // Ignored cycles and wildcards
+    assertFields(
+        BasesMask.fromString("i6n2,i6n*,y*n1,y*n1"),
+        Integer.MAX_VALUE,
+        1,
+        6,
+        2,
+        6,
+        Integer.MAX_VALUE,
+        Integer.MAX_VALUE,
+        1);
+    // Index reads with no sequence read are not a valid mask
+    Assertions.assertNull(BasesMask.fromString("i8,i8"));
+  }
+
+  @Test
+  public void testIndexFirstToString() {
+    Assertions.assertEquals("i8,i8,y151,y151", BasesMask.fromString("I8,I8,y151,y151").toString());
+    Assertions.assertEquals("i8,y151,y151", BasesMask.fromString("i8,y151,y151").toString());
+    Assertions.assertEquals("i8,i8,y151", BasesMask.fromString("i8,i8,y151").toString());
+    Assertions.assertEquals(
+        "i6n2,i6n*,y*n1,y*n1", BasesMask.fromString("i6n2,i6n*,y*n1,y*n1").toString());
+    Assertions.assertEquals("i6,i6,y*,y*", BasesMask.fromString("i6n0,i6n0,y*n0,y*n0").toString());
+  }
+
+  @Test
+  public void testIndexFirstTrimmedBasesMask() {
+    // The per-barcode mask from the barcodes grouper keeps the run's read order
+    Assertions.assertEquals(
+        "i8n*,i8n*,y151,y151",
+        BarcodeAndBasesMask.calculateBasesMask(
+                Barcode.fromString("AAAAAAAA-CCCCCCCC"), BasesMask.fromString("I10,I10,y151,y151"))
+            .toString());
+    Assertions.assertEquals(
+        "n*,n*,y151,y151",
+        BarcodeAndBasesMask.calculateBasesMask(
+                Barcode.fromString("NoIndex"), BasesMask.fromString("I10,I10,y151,y151"))
+            .toString());
+  }
 }
